@@ -335,3 +335,11 @@ function fns --description "Interactively search/preview fish shell functions an
         functions "$item_name" | bat --color=always --plain --language=fish --line-range :500
     end
 end
+
+function artifact --description "View markdown artifact with glow"
+  if test (count $argv) -gt 0
+    cat $argv[1] | glow -w0
+  else
+    echo "Usage: artifact <file.md>"
+  end
+end
