@@ -337,9 +337,28 @@ function fns --description "Interactively search/preview fish shell functions an
 end
 
 function artifact --description "View markdown artifact with glow"
-  if test (count $argv) -gt 0
-    cat $argv[1] | glow -w0
-  else
+  if test (count $argv) -eq 0
     echo "Usage: artifact <file.md>"
+    return 1
+  end
+
+  set -l filepath $argv[1]
+  if set -l matched (string match -r -g 'file://([^| >]+)' "$filepath")
+    set filepath $matched
+  end
+
+  if not test -f "$filepath"
+    # Try stripping a trailing period
+    set -l cleaned (string replace -r '\.+$' '' "$filepath")
+    if test -f "$cleaned"
+      set filepath $cleaned
+    end
+  end
+
+  if test -f "$filepath"
+    cat "$filepath" | glow -w0
+  else
+    echo "Error: File '$filepath' does not exist."
+    return 1
   end
 end
