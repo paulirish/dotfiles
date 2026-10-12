@@ -24,8 +24,15 @@
 #   end
 
 DRYRUN=0
+AUTO_YES=0
+for arg in "$@"; do
+    case "$arg" in
+        -y|--yes) AUTO_YES=1 ;;
+        -n|--dry-run) DRYRUN=1 ;;
+    esac
+done
 
-MAIN_BRANCH=$(git remote show origin | grep "HEAD branch" | sed 's/.*: //')
+MAIN_BRANCH=$(git remote show origin 2>/dev/null | grep "HEAD branch" | sed 's/.*: //')
 if [ -z "$MAIN_BRANCH" ]; then
     MAIN_BRANCH="main"
 fi
@@ -46,7 +53,20 @@ echo "Scanning branches for merge status... this may take a moment."
 # Pre-calculate patch-ids for recent commits in main to speed up squashed detection
 PATCH_CACHE=$(mktemp)
 echo "Caching patch-ids from $MAIN_BRANCH..."
-git log -p $MAIN_BRANCH -n 1000 | git patch-id > "$PATCH_CACHE"
+git log -p "$MAIN_BRANCH" -n 1000 | git patch-id > "$PATCH_CACHE"
+
+# Also check GitHub merged PRs (catches squash-merged PRs across directory reorgs) and Gerrit closed CLs
+GH_MERGED_CACHE=$(mktemp)
+REMOTE_URL=$(git config --get remote.origin.url 2>/dev/null || true)
+if [[ "$REMOTE_URL" == *"github.com"* ]] && command -v gh >/dev/null 2>&1; then
+    gh pr list --author "@me" --state merged --limit 100 --json headRefName,headRefOid,number \
+        --jq '.[] | "\(.headRefName)\t\(.headRefOid)\t#\(.number)"' 2>/dev/null > "$GH_MERGED_CACHE" || true
+fi
+
+GERRIT_CLOSED_CACHE=$(mktemp)
+if git config --get-regexp '^branch\..*\.gerritissue$' >/dev/null 2>&1 && command -v git-cl >/dev/null 2>&1; then
+    git cl status --no-branch-color 2>/dev/null | awk '/\(closed\)/ {gsub(/^[ \t*]+/, ""); print $1}' > "$GERRIT_CLOSED_CACHE" || true
+fi
 
 CANDIDATES=()
 
@@ -59,7 +79,7 @@ for branch in $BRANCHES; do
     if git branch --merged "$MAIN_BRANCH" | grep -qE "^\s*\*?\s*$branch$"; then
         REASON="(merged)"
     else
-        # Check if squashed
+        # Check if squashed via patch-id
         BASE=$(git merge-base "$MAIN_BRANCH" "$branch" 2>/dev/null)
         if [ -n "$BASE" ]; then
             BRANCH_PATCH_ID=$(git diff "$BASE..$branch" -- | git patch-id | awk '{print $1}')
@@ -68,6 +88,20 @@ for branch in $BRANCHES; do
                 if [ -n "$MATCHING_COMMIT" ]; then
                     REASON="(squashed into ${MATCHING_COMMIT:0:7})"
                 fi
+            fi
+        fi
+        # Check GitHub merged PRs if still unresolved (matching branch name AND tip SHA)
+        if [ -z "$REASON" ] && [ -s "$GH_MERGED_CACHE" ]; then
+            BRANCH_SHA=$(git rev-parse "$branch" 2>/dev/null || true)
+            GH_PR=$(awk -F'\t' -v b="$branch" -v s="$BRANCH_SHA" '$1 == b && $2 == s {print $3; exit}' "$GH_MERGED_CACHE")
+            if [ -n "$GH_PR" ]; then
+                REASON="(merged in GitHub $GH_PR)"
+            fi
+        fi
+        # Check Gerrit closed CLs if still unresolved
+        if [ -z "$REASON" ] && [ -s "$GERRIT_CLOSED_CACHE" ]; then
+            if grep -Fxq "$branch" "$GERRIT_CLOSED_CACHE"; then
+                REASON="(closed on Gerrit)"
             fi
         fi
     fi
@@ -79,7 +113,7 @@ for branch in $BRANCHES; do
     fi
 done
 
-rm "$PATCH_CACHE"
+rm -f "$PATCH_CACHE" "$GH_MERGED_CACHE" "$GERRIT_CLOSED_CACHE"
 
 # Sort by timestamp descending and read into CANDIDATES array
 if [ -s "$TEMP_CANDIDATES" ]; then
@@ -130,8 +164,12 @@ if [ "$DRYRUN" = "1" ]; then
     printf "${YELLOW}DRY RUN MODE ENABLED.${NC} No changes will be made.\n"
 fi
 
-printf "Archive all these as tags and delete the branches? [y/N] "
-read -r response
+if [ "$AUTO_YES" = "1" ]; then
+    response="y"
+else
+    printf "Archive all these as tags and delete the branches? [y/N] "
+    read -r response
+fi
 
 if [[ "$response" =~ ^[Yy]$ ]]; then
     for entry in "${CANDIDATES[@]}"; do
