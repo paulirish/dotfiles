@@ -40,8 +40,12 @@ fi
 echo "Using main branch: $MAIN_BRANCH"
 
 # Get all local branches except the main one and the current one
-CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-BRANCHES=$(git branch --format="%(refname:short)" | grep -v "^$MAIN_BRANCH$" | grep -v "^$CURRENT_BRANCH$")
+CURRENT_BRANCH=$(git branch --show-current)
+if [ -n "$CURRENT_BRANCH" ]; then
+    BRANCHES=$(git for-each-ref --format='%(refname:lstrip=2)' refs/heads/ | grep -Fxv -e "$MAIN_BRANCH" -e "$CURRENT_BRANCH")
+else
+    BRANCHES=$(git for-each-ref --format='%(refname:lstrip=2)' refs/heads/ | grep -Fxv -e "$MAIN_BRANCH")
+fi
 
 if [ -z "$BRANCHES" ]; then
     echo "No other local branches found."
@@ -69,14 +73,16 @@ if git config --get-regexp '^branch\..*\.gerritissue$' >/dev/null 2>&1 && comman
 fi
 
 CANDIDATES=()
+MERGED_BRANCHES=$(git for-each-ref --merged="$MAIN_BRANCH" --format='%(refname:lstrip=2)' refs/heads/)
 
 # First, collect candidates with their commit timestamps for sorting
 TEMP_CANDIDATES=$(mktemp)
 
-for branch in $BRANCHES; do
+while IFS= read -r branch; do
+    [ -z "$branch" ] && continue
     # Check if fully merged
     REASON=""
-    if git branch --merged "$MAIN_BRANCH" | grep -qE "^\s*\*?\s*$branch$"; then
+    if grep -Fxq -e "$branch" <<< "$MERGED_BRANCHES"; then
         REASON="(merged)"
     else
         # Check if squashed via patch-id
@@ -111,7 +117,7 @@ for branch in $BRANCHES; do
         TIMESTAMP=$(git log -1 --format="%at" "$branch" --)
         echo "$TIMESTAMP $branch $REASON" >> "$TEMP_CANDIDATES"
     fi
-done
+done <<< "$BRANCHES"
 
 rm -f "$PATCH_CACHE" "$GH_MERGED_CACHE" "$GERRIT_CLOSED_CACHE"
 
@@ -189,7 +195,7 @@ if [[ "$response" =~ ^[Yy]$ ]]; then
             GIT_EDITOR=true git tag --no-sign "$TAG_NAME" "$branch" > /dev/null
 
             # Handle worktree if branch is in use
-            WORKTREE_PATH=$(git worktree list --porcelain | grep -B 2 "branch refs/heads/$branch$" | grep "^worktree " | head -n 1 | cut -d' ' -f2-)
+            WORKTREE_PATH=$(git worktree list --porcelain | grep -B 2 -Fx "branch refs/heads/$branch" | grep "^worktree " | head -n 1 | cut -d' ' -f2-)
             if [ -n "$WORKTREE_PATH" ]; then
                 # Check for uncommitted changes in the worktree
                 if [ -n "$(git -C "$WORKTREE_PATH" status --porcelain)" ]; then
