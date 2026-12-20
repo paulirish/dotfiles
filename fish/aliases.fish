@@ -23,8 +23,9 @@ abbr pnpmrun 'pnpm run'
 
 alias yarnn 'yarn'
 alias yyarn 'yarn'
-abbr typecheck 'pnpm typecheck'
-abbr preflight 'pnpm preflight'
+abbr typecheck 'pnpm run typecheck'
+abbr preflight 'pnpm run preflight'
+abbr lint 'pnpm run lint'
 
 alias chmox='chmod +x'
 

@@ -67,6 +67,10 @@ alias gi="git"
 alias v="vim"
 alias ungz="gunzip -k"
 
+alias typecheck='pnpm run typecheck'
+alias preflight='pnpm run preflight'
+alias lint='pnpm run lint'
+
 # File size
 alias fs="stat -f \"%z bytes\""
 
