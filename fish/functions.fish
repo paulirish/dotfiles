@@ -124,8 +124,12 @@ end
 
 function all_binaries_in_path --description \
   "list all binaries available in \$PATH (incl conflicts). pipe it to grep. top-most are what's used, in case of conflicts"
-  # based on https://unix.stackexchange.com/a/120790/110766. and then made it faster. needs `brew install findutils`
-  gfind -L $PATH -maxdepth 1 -executable -type f 2>/dev/null
+  # based on https://unix.stackexchange.com/a/120790/110766. and then made it faster. needs `brew install findutils` on macOS
+  set -l find_cmd find
+  if type -q gfind
+    set find_cmd gfind
+  end
+  $find_cmd -L $PATH -maxdepth 1 -executable -type f 2>/dev/null
 end
 
 function all_binaries_in_path_grep --description "run all_binaries_in_path and grep with your argument"
