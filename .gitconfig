@@ -24,7 +24,7 @@
 	# Essentially GitHub's compare view: show all 'ahead' changes (incl working tree) vs the merge-base
 	diffbranch = !"git diff origin/$(git mainormaster)..."
 	# Diff of branch that's not checked out. Doesn't include working tree (but obv doesnt need to)
-	# diffbranch-that = !"git diff origin/$(git mainormaster)...\"$1\""
+	diffbranch-that = !"git diff origin/$(git mainormaster)...\"$1\""
 	# Show commit log of unique commits of this branch (not on main)
 	diffcommitsfrommain = !"git log --no-merges origin/$(git mainormaster).."
 	#                                                                      ^^ also, 2 vs 3 dots: so important. https://stackoverflow.com/a/48681527
@@ -56,7 +56,7 @@
 
 	# commit (past) WIP changes with a message stating when they happened. (Cuz I sometimes leave changes uncommitted for a while, but want the dates for reference)
 	# todo: maybe use `git commit --date=X` to set a past date. would need to pick one, tho.
-	commitwip = !"git commit --no-verify -am \"Assorted changes. Last modified on:\n\n$(( git diff --name-only --cached; git ls-files --modified ) | uniq | xargs gstat -c '- %.19y %N')\""
+	commitwip = !"git commit --no-verify -am \"Assorted changes. Last modified on:\n\n$(( git diff --name-only --cached; git ls-files --modified ) | uniq | xargs $(command -v gstat || command -v stat) -c '- %.19y %N')\""
 
 	# I'm curious about some of these git + fzf aliases...
 	#   https://github.com/mattorb/dotfiles/blob/d16776eff48d831bcfaca58f1972e6b587f5dc28/git/.gitaliases#L89
