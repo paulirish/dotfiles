@@ -130,6 +130,10 @@ ulimit -n 102400 2>/dev/null
 
 # zoxide (fast directory jumper)
 if type -q zoxide
+    # zoxide 0.9.8 reads $__fish_data_dir/functions/cd.fish, which is absent in Fish 4.1+ embedded builds
+    if not test -f "$__fish_data_dir/functions/cd.fish"; and not builtin functions --query __zoxide_cd_internal
+        builtin functions --copy cd __zoxide_cd_internal
+    end
     zoxide init fish | source
 end
 
