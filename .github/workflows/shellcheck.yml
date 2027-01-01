@@ -27,6 +27,6 @@ jobs:
           path: ".exports,.functions,.macos,.aliases,.bash_prompt,.bash_profile,.bashrc"
 
       - name: Fish - install fish shell
-        uses: fish-shop/install-fish-shell@6457fc454bc52bcd0e657eeb5b3c5ba41ae8ad3e # v2.1.35
+        uses: fish-shop/install-fish-shell@f8eb0310b6f6736a251a48384dd8096bba1871b9 # v2.1.40
       - name: Fish - syntax check
-        uses: fish-shop/syntax-check@05158fd9e980284b7f0d698919f5fdefc836a38a # v2.2.124
+        uses: fish-shop/syntax-check@8488aa2538ff1da4052d5efcee371ea513db6563 # v2.2.129
